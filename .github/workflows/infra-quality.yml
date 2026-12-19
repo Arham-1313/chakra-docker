@@ -72,7 +72,7 @@ jobs:
                    harness/facultysite/assets harness/microsite/assets
           cp -r nginx/conf.d/includes harness/conf.d/
           cp nginx/conf.d/00-webp-map.conf harness/conf.d/
-          # 8080 mirrors root1, where Next.js owns /assets. 8081 mirrors a root2
+          # 8080 mirrors the Chakra app server, where Next.js owns /assets. 8081 mirrors a public
           # block, including the prefix alias routes a regex location would steal.
           cat > harness/nginx.conf <<'EOF'
           events {}
@@ -148,7 +148,7 @@ jobs:
           check "nested page assets serve the original" \
             "$(get /dept/assets/photo.png 'image/webp,*/*')" deep-png
 
-          # root1 does not include webp-assets.conf; Next.js keeps /assets.
+          # The Chakra app server does not include webp-assets.conf; Next.js keeps /assets.
           check "frontend keeps /assets on the Chakra server" \
             "$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: image/webp' http://localhost:8080/assets/top.png)" 502
 

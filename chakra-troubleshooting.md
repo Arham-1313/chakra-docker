@@ -54,7 +54,7 @@ flask run --host=0.0.0.0 --port=5000
 
 **Cause:** `git reset --hard FETCH_HEAD` discards all local changes, including config files like `components.json` that are not tracked in the repo.
 
-**Solution:** Back up any local config files before pulling. Prefer the Jenkins job for Chakra Core deployments to avoid this issue.
+**Solution:** Back up any local config files (such as `components.json` and `.env`) before resetting, and prefer `git pull --rebase` or `git stash` over `git reset --hard`.
 
 ---
 

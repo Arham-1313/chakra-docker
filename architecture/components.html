@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Components - Chakra Design Overview</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="main">
+<div class="content">
+<div class="breadcrumb"><a href="index.html">Home</a><span class="sep">/</span><span>Components</span></div>
+
+<h1>The <em>Components</em></h1>
+<p class="page-subtitle">What each part of Chakra does and how the parts talk to each other</p>
+
+<div class="card ga">
+<h2 id="repositories">Repositories</h2>
+<div class="table-wrap">
+<table>
+  <tr><th>Repo</th><th>Stack</th><th>Role</th></tr>
+  <tr><td><code>chakra-frontend</code></td><td>Next.js / React</td><td>The editor: page tree, visual component composer, preview, page management</td></tr>
+  <tr><td><code>chakra-backend</code></td><td>Django / Python</td><td>REST API, authentication and permissions, file management, save, preview and publish</td></tr>
+  <tr><td><code>chakra-core</code></td><td>Scala, Flask wrapper</td><td>Transpiler from XML component trees to static HTML</td></tr>
+  <tr><td><code>chakra-library</code></td><td>HTML / CSS / JS</td><td>Component styles and scripts, shared headers and footers</td></tr>
+  <tr><td><code>chakra-docker</code></td><td>Docker Compose</td><td>Local stack, image builds, web server config templates and this overview</td></tr>
+</table>
+</div>
+</div>
+
+<div class="card gb">
+<h2 id="editor-next-js">Editor (Next.js)</h2>
+<p style="margin-bottom:12px;">The editor is a Next.js application. Editors browse the site's folder tree, open a page and arrange UI-kit components in a visual composer. The page is held as a JSON component tree in the browser and sent to the backend on save.</p>
+<div class="table-wrap">
+<table>
+  <tr><th>Screen</th><th>Purpose</th></tr>
+  <tr><td>Dashboard</td><td>Folder tree of the site, filtered to what the editor may change</td></tr>
+  <tr><td>Editor</td><td>Add, arrange and configure components; pick and upload images</td></tr>
+  <tr><td>Preview</td><td>The rendered draft at laptop, tablet and phone widths</td></tr>
+  <tr><td>Manage</td><td>Page maintainers, short URLs, edit log, file uploads</td></tr>
+  <tr><td>Permissions</td><td>User access and roles</td></tr>
+</table>
+</div>
+<p style="margin-top:12px;">The browser calls the backend on relative <code>/api/...</code> URLs with session cookies and a CSRF header. The Next.js server forwards those calls to the backend, so the browser only ever talks to one origin.</p>
+</div>
+
+<div class="card gc">
+<h2 id="backend-django">Backend (Django)</h2>
+<p style="margin-bottom:12px;">The backend runs in one container with three processes under <code>supervisord</code>:</p>
+<div class="g3">
+  <div class="step"><div class="n">HTTP</div><h4>Gunicorn</h4><p>Serves the REST API and the Django admin.</p></div>
+  <div class="step"><div class="n">WS</div><h4>Daphne</h4><p>ASGI server for WebSocket connections.</p></div>
+  <div class="step"><div class="n">BG</div><h4>Celery</h4><p>Background worker for slow or retryable jobs.</p></div>
+</div>
+<h3 style="margin-top:18px;">Django apps</h3>
+<div class="table-wrap">
+<table>
+  <tr><th>App</th><th>Purpose</th></tr>
+  <tr><td><code>generator</code></td><td>Pages, drafts, preview, publish, headers, menus, footers, templates, search</td></tr>
+  <tr><td><code>filemanager</code></td><td>File and folder operations, zip upload, folder download</td></tr>
+  <tr><td><code>chakra_auth</code></td><td>Login through the institute's OAuth provider, sessions, folder and page maintainer permissions</td></tr>
+  <tr><td><code>confman</code></td><td>Generates web-server configuration for approved subdomains and short URLs</td></tr>
+</table>
+</div>
+<p style="margin-top:12px;">Configuration comes from <code>chakra_backend/.env</code>, created from the <code>stencil.env</code> in the backend repo. The README lists what a local setup needs.</p>
+</div>
+
+<div class="card gd">
+<h2 id="transpiler-chakra-core">Transpiler (chakra-core)</h2>
+<p style="margin-bottom:12px;">The transpiler is a Scala program behind a small Flask API. The backend sends it the path of an XML file plus the page's menu, header and footer, along with a shared token. Flask checks the token, runs the Scala binary and returns the result.</p>
+<p style="margin-bottom:12px;"><code>components.json</code> defines every component: its CSS classes, scripts and allowed children. A <code>LibraryConfig</code> block names the hosts used for assets and links.</p>
+<div class="table-wrap">
+<table>
+  <tr><th></th><th>Preview</th><th>Publish</th></tr>
+  <tr><td>Output</td><td>HTML string returned to the backend</td><td>HTML file written into the published tree</td></tr>
+  <tr><td>Image links</td><td>Absolute URLs to preview copies on the editor host</td><td>Relative <code>./assets/...</code> paths</td></tr>
+  <tr><td>Input</td><td>The draft XML</td><td>The published XML</td></tr>
+</table>
+</div>
+<p style="margin-top:12px;">Each call starts the binary afresh, so a rebuilt transpiler (<code>./pack.sh</code>) is used on the next render.</p>
+</div>
+
+<div class="card ge">
+<h2 id="supporting-services">Supporting services</h2>
+<div class="table-wrap">
+<table>
+  <tr><th>Service</th><th>Role</th></tr>
+  <tr><td>PostgreSQL</td><td>Folders, pages and their draft and published files, users, permissions, headers, menus, ConfMan requests</td></tr>
+  <tr><td>RabbitMQ</td><td>Message broker for Celery</td></tr>
+  <tr><td>Celery</td><td>Short-URL config generation, e-mail, search index updates, Hindi conversion</td></tr>
+  <tr><td>memcached</td><td>Django cache</td></tr>
+  <tr><td>Elasticsearch</td><td>Full-text index of published pages for site search. Not part of the local Compose stack</td></tr>
+</table>
+</div>
+<p style="margin-top:12px;">The local <code>docker-compose.yml</code> runs PostgreSQL, RabbitMQ, memcached, the backend and the editor; the transpiler runs on the host with <code>flask run</code>.</p>
+</div>
+
+<div class="card ga">
+<h2 id="component-library">Component library</h2>
+<p><code>chakra-library</code> holds the CSS and JavaScript for every component and the shared header and footer HTML. Published pages link to the library rather than embedding it, so a library change reaches every page without republishing. Changes to a component's markup still need the page to be published again.</p>
+</div>
+
+<div class="card gb">
+<h2 id="confman">ConfMan</h2>
+<p style="margin-bottom:12px;">ConfMan turns approvals into web-server configuration:</p>
+<div class="g3">
+  <div class="step"><div class="n">1</div><h4>Request</h4><p>An editor asks for a subdomain for a folder (for example a department) or a short URL for a page.</p></div>
+  <div class="step"><div class="n">2</div><h4>Approve</h4><p>An admin approves it in the editor. A Django signal, or a Celery task for short URLs, fires.</p></div>
+  <div class="step"><div class="n">3</div><h4>Generate</h4><p>A template is rendered into a server block or location block, which the public web server picks up and validates before reloading.</p></div>
+</div>
+</div>
+
+</div>
+</div>
+<script src="nav.js"></script>
+</body>
+</html>
