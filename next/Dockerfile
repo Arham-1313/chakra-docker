@@ -6,7 +6,7 @@ ARG IMAGETYPE
 
 WORKDIR /
 
-RUN yarn global add pm2
+RUN yarn global add pm2@7.1.4
 
 COPY ./package.json package.json
 COPY ./yarn.lock yarn.lock
