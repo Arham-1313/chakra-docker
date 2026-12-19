@@ -1,4 +1,4 @@
-FROM python:3.8-slim-bullseye
+FROM python:3.12.16-slim-bookworm
 
 LABEL maintainer="IMG, IIT Roorkee <https://img.channeli.in>"
 
@@ -15,8 +15,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Install pip packages
+# supervisor still imports pkg_resources, which setuptools 82 removed
 RUN pip install --upgrade pip \
-    && pip install --upgrade setuptools \
+    && pip install --upgrade "setuptools<82" \
     && pip install --upgrade supervisor
 
 # Work in the root directory of the container
