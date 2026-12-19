@@ -1,15 +1,12 @@
-# Python 3.6 and Java 11 for the chakra-core Flask wrapper and the transpiler jar
-FROM python:3.6.15-slim-bullseye
+# Python 3.12 and Java 11 for the chakra-core Flask wrapper and the transpiler jar
+FROM python:3.12.16-slim-bookworm
 
 LABEL maintainer="IMG, IIT Roorkee <https://img.channeli.in>"
 
-# Debian 11 is end of life; its package indexes live on archive.debian.org
-RUN sed -i -E 's#https?://(deb|security)\.debian\.org#http://archive.debian.org#; /bullseye-updates/d' /etc/apt/sources.list
-
-RUN mkdir -p /usr/share/man/man1 \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends openjdk-11-jre-headless \
-    && rm -rf /var/lib/apt/lists/*
+# Debian 12 ships only Java 17; keep the Java 11 runtime the jar is built for and has always run on
+ENV JAVA_HOME=/opt/java/openjdk
+ENV PATH="${JAVA_HOME}/bin:${PATH}"
+COPY --from=eclipse-temurin:11.0.33.1_1-jre /opt/java/openjdk /opt/java/openjdk
 
 COPY ./requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
