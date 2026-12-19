@@ -124,13 +124,11 @@ services:
     network_mode: host
 
   chakra_frontend:
-    # Use the Django image we made ourselves by running ./scripts/build/django.sh
     image: chakra-frontend:latest
 
     # No matter what, if the container stops, start it again
     restart: always
 
-    # Expose the ports 8000 and 8001 used by Gunicorn and Daphne to other containers
     expose:
     - "3000"
 
@@ -150,7 +148,6 @@ services:
       timeout: 10s
       start_period: 10m
 
-    # Mount the volumes on the Django container
     volumes:
       # Mount the code
     - type: bind
@@ -194,7 +191,6 @@ services:
     # Run the container as the non-root user
     user: memcache
 
-    # Connect to the custom default network
     network_mode: host
 
   message-broker: # RabbitMQ
@@ -237,7 +233,6 @@ services:
       target: /var/lib/rabbitmq
       read_only: false
 
-    # Connect to the custom default network
     network_mode: host
 
   # The transpiler wrapper under gunicorn (Python 3.12 + Java 11), in the core profile.

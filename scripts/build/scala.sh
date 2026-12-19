@@ -22,9 +22,6 @@ cd codebase/chakra-core
 
 #Create a virtualenv and install requirements
 
-# apt-get install python3
-# apt-get install python3-pip
-
 pip3 install virtualenv
 
 virtualenv --python=python3 chakra-core-env

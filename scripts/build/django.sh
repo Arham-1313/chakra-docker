@@ -1,6 +1,5 @@
 #!/bin/bash
 
-# Copy the prod-requirements.txt file from the codebase into the Django Docker folder
 cp codebase/chakra-backend/requirements.txt      django/
 
 # Enter the Django Docker folder
