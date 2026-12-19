@@ -23,7 +23,6 @@ Upstream repos are cloned into this repo’s `./codebase/` directory by scripts 
 - **`scripts/build/*`**: Builds Docker images and generates env files from stencils.
 - **`postgres/`**, **`rabbitmq/`**, **`memcached/`**, **`django/`**, **`next/`**: Docker build contexts.
 - **`nginx/`**: Nginx config templates (TLS server block + upstreams + includes).
-- **`chakrabackup-script/`**: Backup scripts (see `chakrabackup-script/README.md`).
 
 ## Prerequisites
 
