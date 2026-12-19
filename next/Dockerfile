@@ -1,4 +1,4 @@
-FROM node:stretch-slim
+FROM node:24.24.0-bookworm-slim
 
 LABEL maintainer="IMG, IIT Roorke <https://img.channeli.in>"
 
