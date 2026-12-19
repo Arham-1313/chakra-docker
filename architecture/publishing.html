@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Publishing Flow - Chakra Design Overview</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="main">
+<div class="content">
+<div class="breadcrumb"><a href="index.html">Home</a><span class="sep">/</span><span>Publishing Flow</span></div>
+
+<h1>Publishing <em>Flow</em></h1>
+<p class="page-subtitle">How a page goes from a component tree in the editor to HTML on a public site</p>
+
+<div class="card ga">
+<h2 id="overview">Overview</h2>
+<div class="flow-steps">
+  <div class="flow-step"><div class="flow-n"><div class="dot" style="background:#5ba4e620;color:#5ba4e6;border:1px solid #5ba4e6">1</div><div class="line" style="background:#3a4556"></div></div><div class="flow-body"><h4>Compose</h4><p>The editor arranges components into a tree in the Next.js editor.</p></div></div>
+  <div class="flow-step"><div class="flow-n"><div class="dot" style="background:#4cc98a20;color:#4cc98a;border:1px solid #4cc98a">2</div><div class="line" style="background:#3a4556"></div></div><div class="flow-body"><h4>Save</h4><p>The backend converts the tree to XML and writes it as a draft beside the published XML.</p></div></div>
+  <div class="flow-step"><div class="flow-n"><div class="dot" style="background:#e85c5c20;color:#e85c5c;border:1px solid #e85c5c">3</div><div class="line" style="background:#3a4556"></div></div><div class="flow-body"><h4>Preview</h4><p>The transpiler renders the draft in memory and the editor shows the result.</p></div></div>
+  <div class="flow-step"><div class="flow-n"><div class="dot" style="background:#f0a03020;color:#f0a030;border:1px solid #f0a030">4</div><div class="line" style="background:#3a4556"></div></div><div class="flow-body"><h4>Publish</h4><p>The draft becomes the published XML, and the transpiler writes the HTML file.</p></div></div>
+  <div class="flow-step"><div class="flow-n"><div class="dot" style="background:#9b7be820;color:#9b7be8;border:1px solid #9b7be8">5</div><div class="line" style="background:#3a4556"></div></div><div class="flow-body"><h4>Deliver</h4><p>The published HTML tree is copied to the static web server that serves the public sites.</p></div></div>
+</div>
+</div>
+
+<div class="card gb">
+<h2 id="content-tree">The content tree</h2>
+<p style="margin-bottom:12px;">The backend keeps content on disk in one tree with parallel halves:</p>
+<div class="table-wrap">
+<table>
+  <tr><th>Folder</th><th>Holds</th></tr>
+  <tr><td><code>XML/</code></td><td>Page sources: <code>&lt;page&gt;.xml</code> (published) and <code>&lt;page&gt;.xml.draft</code> (unpublished edits), plus uploaded images in each folder's <code>assets/</code>. Never public</td></tr>
+  <tr><td><code>HTML/</code></td><td>Rendered pages, mirroring the XML folder layout, with the images each page uses in <code>assets/</code>. Public once delivered</td></tr>
+  <tr><td><code>JoshUsers/</code></td><td>Static sites uploaded as-is by student groups and events. Public once delivered</td></tr>
+</table>
+</div>
+<p style="margin-top:12px;">The database records which file is the draft and which is published for each page, together with the page's folder, maintainers and settings.</p>
+</div>
+
+<div class="card gc">
+<h2 id="save-and-preview">Save and preview</h2>
+<p style="margin-bottom:12px;">On save the backend validates the tree (links, required fields), converts it to XML and writes the draft. The draft file and its database row are written together, so a failed save leaves nothing half-done.</p>
+<p style="margin-bottom:12px;">On preview the backend sends the draft to the transpiler in preview mode. The transpiler rewrites image links from <code>./assets/...</code> to absolute URLs on the editor host, and the backend copies the page's images to a short-lived preview area so those URLs resolve. The HTML comes back to the editor, which shows it at several screen widths.</p>
+<h3>Images</h3>
+<p>Uploaded image names are prefixed with a hash of the page's id, so each page's images can be listed, copied and deleted without touching other pages that share the folder.</p>
+</div>
+
+<div class="card gd">
+<h2 id="publish">Publish</h2>
+<div class="g2">
+  <div>
+    <h3>What happens</h3>
+    <p>The draft replaces the published XML. The backend gathers the page's menu, header and footer from the nearest folder up the tree that defines each, and asks the transpiler to write the HTML into the matching place under <code>HTML/</code>. It then refreshes the page's images in the HTML folder's <code>assets/</code> and updates the search index.</p>
+  </div>
+  <div>
+    <h3>Why relative paths</h3>
+    <p>Published HTML keeps <code>./assets/...</code> image paths, so the same file works wherever the folder is served from: under a department subdomain, under the main site, or from a local copy.</p>
+  </div>
+</div>
+<p style="margin-top:12px;">Republishing renders from the published XML and ignores drafts, so a site-wide re-render never publishes someone's unfinished edits.</p>
+</div>
+
+<div class="card ge">
+<h2 id="deliver">Deliver</h2>
+<p style="margin-bottom:12px;">The CMS and the public sites are separate. Only the published trees (<code>HTML/</code> and <code>JoshUsers/</code>) and the generated web-server configuration are copied from the CMS to the public static web server, which serves <code>iitr.ac.in</code> and its department and centre subdomains. Drafts, XML sources, the database and the editor never leave the CMS.</p>
+<p>A visitor's request is answered from static files. Pages pull component styles and scripts from the component library, so library fixes show up without a republish.</p>
+</div>
+
+<div class="card ga">
+<h2 id="new-sites">New subdomains and short URLs</h2>
+<p>When an admin approves a subdomain or a short URL, <a href="components.html#confman">ConfMan</a> renders the server configuration for it next to the published content. It is delivered the same way, and the public web server validates the new configuration before reloading, so a bad file never takes the sites down.</p>
+</div>
+
+</div>
+</div>
+<script src="nav.js"></script>
+</body>
+</html>

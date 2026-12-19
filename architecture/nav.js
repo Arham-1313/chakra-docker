@@ -7,21 +7,9 @@
 
   const NAV = [
     { label: 'Home', href: 'index.html', dot: '#f0a030' },
-    { section: 'Architecture' },
-    { label: 'System Overview', href: 'system-overview.html', dot: '#5ba4e6' },
-    { label: 'Two-Server Setup', href: 'two-servers.html', dot: '#9b7be8' },
-    { label: 'Image Lifecycle', href: 'image-lifecycle.html', dot: '#e88c3e' },
-    { label: 'Deployment Guide', href: 'deployment.html', dot: '#4cc98a' },
-    { section: 'Components' },
-    { label: 'Backend (Django)', href: 'backend.html', dot: '#4cc98a', sub: true },
-    { label: 'Transpiler (Core)', href: 'transpiler.html', dot: '#e85c5c', sub: true },
-    { label: 'Frontend (Next.js)', href: 'frontend.html', dot: '#5ba4e6', sub: true },
-    { label: 'ConfMan', href: 'confman.html', dot: '#9b7be8', sub: true },
-    { section: 'Operations' },
-    { label: 'AWS Production', href: 'aws-production.html', dot: '#e85c5c' },
-    { label: 'Nginx & Routing', href: 'nginx.html', dot: '#4cc98a' },
-    { label: 'lsyncd & Sync', href: 'lsyncd.html', dot: '#f0a030' },
-    { label: 'Backups & S3', href: 'backups.html', dot: '#44c8cc' },
+    { section: 'Design' },
+    { label: 'Components', href: 'components.html', dot: '#5ba4e6' },
+    { label: 'Publishing Flow', href: 'publishing.html', dot: '#e88c3e' },
   ];
 
   /* ── Search index ── */
@@ -104,7 +92,7 @@
 
     const input = document.createElement('input');
     input.id = 'search-input'; input.type = 'text';
-    input.placeholder = 'Search architecture docs\u2026';
+    input.placeholder = 'Search the design overview\u2026';
     input.autocomplete = 'off'; input.spellcheck = false;
 
     const escHint = document.createElement('span');
@@ -239,7 +227,7 @@
     const logoText = document.createElement('div'); logoText.className = 'sidebar-logo-text';
     const strong = document.createElement('strong'); strong.textContent = 'Chakra ';
     const em = document.createElement('em'); em.textContent = 'CMS'; strong.appendChild(em);
-    const sub = document.createElement('span'); sub.textContent = 'Architecture Reference';
+    const sub = document.createElement('span'); sub.textContent = 'Design Overview';
     logoText.appendChild(strong); logoText.appendChild(sub);
     logoInner.appendChild(logoSvg); logoInner.appendChild(logoText);
     logoDiv.appendChild(logoInner);
@@ -292,7 +280,7 @@
     const brand = document.createElement('div'); brand.className = 'sidebar-footer-brand'; brand.textContent = 'IIT Roorkee \u00b7 IMG';
     const footerLinks = document.createElement('div'); footerLinks.className = 'sidebar-footer-links';
     const ghLink = document.createElement('a'); ghLink.href = REPO; ghLink.target = '_blank'; ghLink.rel = 'noopener'; ghLink.textContent = 'GitHub';
-    const siteLink = document.createElement('a'); siteLink.href = 'https://chakra.channeli.in'; siteLink.target = '_blank'; siteLink.rel = 'noopener'; siteLink.textContent = 'Live Site';
+    const siteLink = document.createElement('a'); siteLink.href = 'https://chakra.channeli.in'; siteLink.target = '_blank'; siteLink.rel = 'noopener'; siteLink.textContent = 'Editor';
     footerLinks.appendChild(ghLink); footerLinks.appendChild(siteLink);
     footerDiv.appendChild(brand); footerDiv.appendChild(footerLinks);
 

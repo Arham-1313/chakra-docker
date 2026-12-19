@@ -266,76 +266,6 @@ If you’re running everything on your host (instead of Docker), the rough seque
 
 Note: changing `pg_hba.conf` auth to `trust` is convenient for local dev but **unsafe** on shared machines. Prefer proper local passwords / `md5/scram` auth where possible.
 
-## Production deployment (server)
-
-In production, updates are usually applied via **Jenkins jobs**. If Jenkins is unavailable, use the manual commands below as a fallback.
-
-### Important notes
-
-- **Avoid putting credentials in shell history**: prefer Jenkins credentials bindings, deploy keys, or a GitHub token injected as an env var in CI.
-- **Be careful with `git reset --hard`**: it will wipe any server-local changes (for Chakra core this often includes secrets/config like `components.json`).
-
-### Backend (Django container)
-
-- **Preferred**: run the existing Jenkins job for `chakra-backend`.
-- **Manual fallback** (from the `chakra-docker` repo root on the server):
-
-```bash
-cd /path/to/chakra-docker/codebase/chakra-backend &&
-git pull "https://${USER}:${PW}@github.com/IMGIITRoorkee/chakra-backend.git" master --rebase &&
-docker restart chakra-docker_chakra-backend_1
-```
-
-### Chakra core (transpiler build + Flask)
-
-- **Preferred**: run the existing Jenkins job for `chakra-core`.
-- **Manual fallback** (use with caution; see note about `components.json` above):
-
-```bash
-cd /path/to/chakra-docker/codebase/chakra-core &&
-source chakra-core-env/bin/activate &&
-git fetch "https://${USER}:${PW}@github.com/IMGIITRoorkee/chakra-core.git" &&
-git reset --hard FETCH_HEAD &&
-./pack.sh
-```
-
-If Chakra core changes don’t reflect (or Flask is stuck), restart the Flask process (often running in a `tmux` session). If needed, stop it with `Ctrl+C` and start it again so it binds on port `5000`:
-
-```bash
-flask run --host=0.0.0.0 --port=5000
-```
-
-### Frontend (Next.js container)
-
-- **Preferred**: run the existing Jenkins job for `chakra-frontend`.
-- **Manual fallback**:
-
-```bash
-cd /path/to/chakra-docker/codebase/chakra-frontend &&
-git pull "https://${USER}:${PW}@github.com/IMGIITRoorkee/chakra-frontend.git" master --rebase &&
-docker restart chakra-docker_chakra_frontend_1
-```
-
-### Chakra library
-
-- **Preferred**: run the existing Jenkins job for `chakra-library`.
-- **Manual fallback** (repo location may differ per server):
-
-```bash
-cd /path/to/chakra-library &&
-sudo git pull origin staging --rebase
-```
-
-### “Everything went wrong” recovery
-
-From the `chakra-docker` repo root on the server:
-
-```bash
-docker-compose up -d
-# or (Compose v2)
-docker compose up -d
-```
-
 ## Troubleshooting
 
 - **`./codebase` missing**: run `./scripts/clone.sh`.
@@ -345,3 +275,7 @@ docker compose up -d
 - **macOS `sed -i` errors when running build scripts**: some scripts expect GNU `sed`. Install `gnu-sed` (Homebrew) and use `gsed`, or run the build steps on Linux.
 
 - **More troubleshooting**: see [chakra-troubleshooting.md](chakra-troubleshooting.md).
+
+## Architecture
+
+A design overview of how the pieces fit together is in [ARCHITECTURE.md](ARCHITECTURE.md) and at https://imgiitroorkee.github.io/chakra-docker/.
