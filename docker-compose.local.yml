@@ -1,0 +1,210 @@
+# Local stack for contributors (README.md); servers use docker-compose.yml. Services share the
+# network of `ports`, so they reach each other on localhost as under host networking in production.
+
+name: chakra-local
+
+x-backend: &backend
+  image: chakra-backend:latest
+  network_mode: service:ports
+  user: ${LOCAL_UID:-1000}:${LOCAL_GID:-1000}
+  working_dir: /chakra-backend
+  environment:
+    PYTHONPATH: /chakra-backend
+  volumes:
+  - ./codebase/chakra-backend:/chakra-backend
+  - ./codebase/chakra-backend/website:/website
+  - ./codebase/chakra-backend/media_files:/media_files
+  - ./codebase/chakra-backend/static_files:/static_files
+  - ./codebase/chakra-backend/web_server_logs:/web_server_logs
+  - ./django/healthcheck.py:/healthcheck.py:ro
+  - ./django/local_seed.py:/local_seed.py:ro
+
+services:
+  # Holds the shared network namespace and publishes the ports you open in the browser.
+  ports:
+    image: alpine:3.21
+    hostname: chakra-local
+    init: true
+    command: sleep infinity
+    ports:
+    - 127.0.0.1:3000:3000
+    - 127.0.0.1:8000:8000
+    - 127.0.0.1:8080:8080
+    - 127.0.0.1:8081:8081
+
+  database:
+    image: chakra-postgres:latest
+    network_mode: service:ports
+    env_file:
+    - postgres/database.env
+    command: postgres -c listen_addresses=127.0.0.1
+    volumes:
+    - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -q -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  cache:
+    image: chakra-memcached:latest
+    network_mode: service:ports
+    user: memcache
+    command: memcached -l 127.0.0.1
+
+  message-broker:
+    image: chakra-rabbitmq:latest
+    network_mode: service:ports
+    env_file:
+    - rabbitmq/message_broker.env
+    # The image pins Erlang to 127.0.1.1 and the node to the container hostname, which only
+    # works with host networking on Debian and Ubuntu. Name the node after localhost instead.
+    environment:
+      RABBITMQ_NODE_IP_ADDRESS: 127.0.0.1
+      RABBITMQ_NODENAME: rabbit@localhost
+      ERL_EPMD_ADDRESS: 127.0.0.1
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: -kernel inet_dist_use_interface {127,0,0,1}
+    volumes:
+    - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD-SHELL', 'rabbitmq-diagnostics -q check_running']
+      interval: 10s
+      timeout: 15s
+      retries: 20
+
+  # Django on the dev server (reloads on save). Migrates and seeds the site folders and a fallback
+  # menu (django/local_seed.py) on every start.
+  chakra-backend:
+    <<: *backend
+    command: >-
+      bash -c "python manage.py migrate --noinput
+      && python manage.py seed_website
+      && python manage.py shell < /local_seed.py
+      && exec python manage.py runserver 0.0.0.0:8000"
+    healthcheck:
+      test: ['CMD', 'python', '/healthcheck.py']
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    depends_on:
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_started
+
+  # Background jobs (Publish All, search indexing, Hindi pages). Restart it after changing task code.
+  celery:
+    <<: *backend
+    command: celery -A chakra_backend worker -l info
+    depends_on:
+      chakra-backend:
+        condition: service_healthy
+      message-broker:
+        condition: service_healthy
+
+  # Builds the Scala transpiler into a volume when its sources are newer than the last build.
+  transpiler-build:
+    image: sbtscala/scala-sbt:eclipse-temurin-11.0.17_8_1.8.2_2.13.10
+    working_dir: /chakra-core
+    command:
+    - bash
+    - -c
+    - |
+      bin=target/universal/chakra-core-0.2.0-SNAPSHOT/bin/chakra-core
+      if [ -x "$$bin" ] && [ -z "$$(find src build.sbt project components.json -newer "$$bin" -not -path 'project/target*' -not -path 'project/project*' -print -quit)" ]; then
+        echo "Transpiler is up to date"
+      else
+        sbt -batch dist && rm -rf target/universal/chakra-core-0.2.0-SNAPSHOT \
+          && (cd target/universal && jar xf chakra-core-0.2.0-SNAPSHOT.zip) \
+          && chmod +x "$$bin" && touch "$$bin"
+      fi
+    volumes:
+    - ./codebase/chakra-core:/chakra-core
+    - core_target:/chakra-core/target
+    - core_project_target:/chakra-core/project/target
+    - sbt_cache:/root/.cache
+    - sbt_home:/root/.sbt
+    - ivy_cache:/root/.ivy2
+
+  # The Flask wrapper around the transpiler, under gunicorn on 127.0.0.1:5000, as in production.
+  chakra-core:
+    image: chakra-core:latest
+    network_mode: service:ports
+    user: ${LOCAL_UID:-1000}:${LOCAL_GID:-1000}
+    working_dir: /chakra-core
+    command: bash -c "python /local_components.py && exec bash /start.sh"
+    environment:
+      TRANSPILER_COMPONENTS_PATH: /tmp/components.json
+    volumes:
+    - ./codebase/chakra-core:/chakra-core:ro
+    - ./core/local_components.py:/local_components.py:ro
+    - core_target:/chakra-core/target:ro
+    # Pages are read from and written to CODEBASE_PATH/website, so share the backend's folder.
+    - ./codebase/chakra-backend/website:/chakra-backend/website
+    - ./core/start.sh:/start.sh:ro
+    healthcheck:
+      test: ['CMD', 'python', '-c', 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:5000/health/ready", timeout=5)']
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    depends_on:
+      transpiler-build:
+        condition: service_completed_successfully
+      library:
+        condition: service_started
+
+  # The editor in Next.js dev mode (reloads on save). node_modules and .next live in volumes.
+  chakra_frontend:
+    image: node:24.24.0-bookworm-slim
+    network_mode: service:ports
+    working_dir: /chakra-frontend
+    environment:
+      # Not localhost: Django's debug toolbar turns on for requests from 127.0.0.1 and fails on
+      # the large folder queries, so the editor reaches Django on the container address instead.
+      PROXY: chakra-local:8000
+      NEXT_TELEMETRY_DISABLED: '1'
+    command: bash -c "yarn install --frozen-lockfile --non-interactive && exec yarn dev -H 0.0.0.0 -p 3000"
+    volumes:
+    - ./codebase/chakra-frontend:/chakra-frontend
+    - frontend_node_modules:/chakra-frontend/node_modules
+    - frontend_next:/chakra-frontend/.next
+    healthcheck:
+      test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:3000/login/").then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))']
+      interval: 10s
+      timeout: 60s
+      retries: 60
+    depends_on:
+    - chakra-backend
+
+  # Serves published pages (website/HTML) at http://localhost:8080, standing in for the live site.
+  published-site:
+    image: chakra-core:latest
+    network_mode: service:ports
+    user: ${LOCAL_UID:-1000}:${LOCAL_GID:-1000}
+    command: python -m http.server 8080 --bind 0.0.0.0 --directory /website/HTML
+    volumes:
+    - ./codebase/chakra-backend/website:/website:ro
+    depends_on:
+      chakra-backend:
+        condition: service_healthy
+
+  # Serves chakra-library at http://localhost:8081. Pages take their CSS, JS, header and footer from it.
+  library:
+    image: chakra-core:latest
+    network_mode: service:ports
+    user: ${LOCAL_UID:-1000}:${LOCAL_GID:-1000}
+    command: python -m http.server 8081 --bind 0.0.0.0 --directory /chakra-library
+    volumes:
+    - ./codebase/chakra-library:/chakra-library:ro
+
+volumes:
+  database:
+  rabbitmq_data:
+  core_target:
+  core_project_target:
+  sbt_cache:
+  sbt_home:
+  ivy_cache:
+  frontend_node_modules:
+  frontend_next:

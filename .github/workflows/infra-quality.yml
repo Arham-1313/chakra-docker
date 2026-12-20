@@ -58,6 +58,9 @@ jobs:
       - name: Validate docker-compose.yml
         run: docker compose config --quiet
 
+      - name: Validate docker-compose.local.yml
+        run: docker compose -f docker-compose.local.yml config --quiet
+
       - name: Containers must not default to root
         # user: ${CURRENT_UID} with no default renders empty, which means root.
         run: |
