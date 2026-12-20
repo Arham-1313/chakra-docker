@@ -1,293 +1,228 @@
-# Chakra (Docker Stack)
+<div align="center">
 
-Chakra is a **Component Content Management System (CCMS)** built for **IIT Roorkee**. It enables editors to build pages using UI-kit components, generates XML representations, and renders/serves websites using a transpiler + backend services.
+# chakra-docker
 
-This repository (`chakra-docker`) is the **Docker + orchestration layer** for running the Chakra stack locally (and as a base for deployment): Postgres, RabbitMQ, Memcached, Django backend (Gunicorn + Daphne + Celery), Next.js frontend, and Nginx config templates.
+Run the whole Chakra CMS stack on your own computer with one script and Docker Compose.
 
-## What’s in the stack
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
+[![Infra Quality Gate](https://github.com/IMGIITRoorkee/chakra-docker/actions/workflows/infra-quality.yml/badge.svg?branch=master)](https://github.com/IMGIITRoorkee/chakra-docker/actions/workflows/infra-quality.yml?query=branch%3Amaster)
+[![MergeFest 2026: taking part](https://img.shields.io/badge/MergeFest%202026-taking%20part-orange.svg)](CONTRIBUTING.md#taking-part-in-mergefest)
 
-- **`chakra-backend`** (Django): APIs, auth/permissions, file manager, XML/HTML workflows. Runs **Gunicorn** (HTTP) + **Daphne** (ASGI) + **Celery** (worker) under `supervisord`.
-- **`chakra-frontend`** (Next.js): Editor/UI to build pages and generate XML.
-- **`chakra-core`** (Scala + Python/Flask): Transpiler and supporting services for turning XML into static HTML (and some dynamic component support).
-- **Postgres**: Primary database.
-- **RabbitMQ**: Message broker (Celery).
-- **Memcached**: Caching.
-- **Nginx templates**: Reverse proxy config templates under `nginx/` (not started by `docker-compose.yml` in this repo).
+</div>
 
-Upstream repos are cloned into this repo’s `./codebase/` directory by scripts in this repo.
+## What this is
 
-## Repo layout
+Chakra is a component content management system built by IMG, IIT Roorkee. Editors build pages from UI-kit components. Chakra stores each page as XML and turns it into static HTML.
 
-- **`docker-compose.yml`**: Brings up database, backend, frontend, memcached, rabbitmq (host-networked).
-- **`scripts/clone.sh`**: Clones `chakra-core`, `chakra-backend`, `chakra-frontend`, `chakra-library` into `./codebase/`.
-- **`scripts/build/*`**: Builds Docker images and generates env files from stencils.
-- **`postgres/`**, **`rabbitmq/`**, **`memcached/`**, **`django/`**, **`next/`**: Docker build contexts.
-- **`nginx/`**: Nginx config templates (TLS server block + upstreams + includes).
+Chakra is five repos. This one, `chakra-docker`, does not hold app code. It clones the other four and runs them together with Postgres, RabbitMQ and memcached.
 
-## Prerequisites
+```mermaid
+flowchart LR
+    subgraph stack["chakra-docker runs this stack"]
+        direction LR
+        FE["chakra-frontend<br/>Editor (Next.js)"] -->|REST API| BE["chakra-backend<br/>API (Django)"]
+        BE -->|page XML| CORE["chakra-core<br/>Transpiler (Scala + Flask)"]
+        BE --- DB[("Postgres")]
+        BE --- MQ["RabbitMQ + Celery"]
+        BE --- MC[("memcached")]
+    end
+    CORE -->|static HTML| SITE["Published pages"]
+    LIB["chakra-library<br/>CSS and JS"] -.->|loaded by| SITE
+    style stack stroke:#2f81f7,stroke-width:3px
+```
 
-- **Docker** + **Docker Compose**
-- **git**
-- **Node.js + yarn** (used by `scripts/build/next.sh` to install deps before building the image)
-- **Python 3.12** (only for running `chakra-core` on the host with `scripts/development.sh`; `scripts/prod.sh` runs it in a container)
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how a page goes from the editor to the live site. An illustrated version is at https://imgiitroorkee.github.io/chakra-docker/.
 
-If you work on the transpiler itself:
+## Run Chakra locally
 
-- **Scala + sbt** (see `chakra-core/README.md` once cloned)
+This works on macOS, Linux and Windows (with WSL 2). Everything runs in Docker, so you do not need Python, Java, Scala or Node.js on your computer.
 
-## Quick start
+### Prerequisites
 
-### 1) Clone the codebase into `./codebase/`
+| Tool | Version | Check with |
+| --- | --- | --- |
+| Git | any recent | `git --version` |
+| Docker Desktop (macOS, Windows) or Docker Engine (Linux) | Docker 24 or newer | `docker info` |
+| Docker Compose | v2.20 or newer | `docker compose version` |
+| Free disk space | about 10 GB | |
+| Free memory for Docker | 4 GB or more | Docker Desktop: Settings, Resources |
 
-From the root of this repo:
+On Windows, clone and run everything inside your WSL 2 distribution (for example Ubuntu), not in PowerShell.
+
+Ports 3000, 8000, 8080 and 8081 must be free on your computer.
+
+### Steps
+
+1. Clone this repo and go into it.
+
+   ```bash
+   git clone https://github.com/IMGIITRoorkee/chakra-docker.git
+   cd chakra-docker
+   ```
+
+2. Run the setup script. It clones the four app repos into `codebase/` (branch `staging`), writes local config files with random passwords, and builds the Docker images. It takes 5 to 10 minutes the first time.
+
+   ```bash
+   ./scripts/local-setup.sh
+   ```
+
+3. Start the stack.
+
+   ```bash
+   docker compose up -d
+   ```
+
+   The first start builds the transpiler and installs the editor's packages, so it takes another 5 to 10 minutes. Later starts take under a minute.
+
+4. Wait until every service is up. Run this until `chakra-backend`, `chakra-core` and `chakra_frontend` show `(healthy)`.
+
+   ```bash
+   docker compose ps
+   ```
+
+5. Create your login. The script asks for an email and a password (twice).
+
+   ```bash
+   ./scripts/local-admin.sh
+   ```
+
+6. Open http://localhost:3000/ and log in (next section).
+
+The setup script is safe to run again. It keeps your clones and config files and rebuilds the images. Run it again after a pull that changes `requirements.txt` in `chakra-backend` or `chakra-core`.
+
+`docker compose` in this folder uses `docker-compose.local.yml`, because the setup script writes `COMPOSE_FILE=docker-compose.local.yml` into `.env`. `docker-compose.yml` is the server stack. You do not need it locally.
+
+### What runs where
+
+| Service | Repo | Address | Notes |
+| --- | --- | --- | --- |
+| `chakra_frontend` | `codebase/chakra-frontend` | http://localhost:3000 | The editor. Next.js dev server, reloads when you save. |
+| `chakra-backend` | `codebase/chakra-backend` | http://localhost:8000 | Django dev server, reloads when you save. Admin at `/admin/`. |
+| `celery` | `codebase/chakra-backend` | - | Background jobs. Restart it after you change task code. |
+| `chakra-core` | `codebase/chakra-core` | inside the stack only | Transpiler (gunicorn + Flask). |
+| `transpiler-build` | `codebase/chakra-core` | - | Builds the Scala transpiler when its sources change, then exits. |
+| `published-site` | `codebase/chakra-backend/website/HTML` | http://localhost:8080 | Serves published pages, standing in for the live site. |
+| `library` | `codebase/chakra-library` | http://localhost:8081 | Serves the component library. Previews and published pages load their CSS, JS, header and footer from it. |
+| `database`, `message-broker`, `cache` | - | inside the stack only | Postgres, RabbitMQ, memcached. |
+
+### Stop, restart, reset
 
 ```bash
-./scripts/clone.sh
+docker compose stop                      # stop everything, keep your data
+docker compose up -d                     # start again
+docker compose logs -f chakra-backend    # follow one service's logs
+docker compose restart celery            # restart one service
+docker compose down -v                   # delete the containers and the database (start over)
 ```
 
-This creates:
+## Log in
 
-```text
-codebase/
-  chakra-backend/
-  chakra-frontend/
-  chakra-core/
-  chakra-library/
-```
+Chakra logs people in with Channel i OAuth, which only works on IIT Roorkee's servers. Locally, you log in with a Django superuser instead. The editor shares the login, because both run on `localhost`.
 
-### 2) Create required env files
+1. Go to http://localhost:3000/ and click **Login with Channel-i**. It opens the Django admin login at http://localhost:8000/admin/.
+2. Log in with the username (`admin` by default) and password from `./scripts/local-admin.sh`.
+3. Go back to http://localhost:3000/. You land on the editor home page.
 
-This repo uses “stencil” env files that you copy/fill once.
+`./scripts/local-admin.sh` also marks the user as a Chakra admin, so you can see and edit every folder. To make another user, run `./scripts/local-admin.sh <username>`.
 
-#### Postgres
+## Make and publish a page
 
-Generate `postgres/database.env` from `postgres/database_stencil.env`:
+1. On the editor home page, click **Add**, then **Add New Page**.
+2. Pick a folder, for example `Departments/Computer Science and Engineering Department`. Enter a page title and a description. Click **Create New Page**.
+3. Open the page from the folder in the left menu. Edit a section and click **Save Item**.
+4. Click **Preview**. The transpiler renders your draft.
+5. Click **Publish**. The page is written to `codebase/chakra-backend/website/HTML/` and appears at http://localhost:8080/.
 
-```bash
-bash ./scripts/build/postgres.sh
-```
+The local database starts with the full site folder tree and an empty menu. Build menus with **MenuEditor**.
 
-#### RabbitMQ
+Some images and fonts in the header and footer come from the internet, so pages look best when you are online.
 
-Generate `rabbitmq/message_broker.env` from `rabbitmq/message_broker_stencil.env`:
+## Work on a repo
 
-```bash
-bash ./scripts/build/rabbitmq.sh
-```
-
-#### Chakra backend (Django)
-
-Inside the cloned backend repo, create:
-
-- `codebase/chakra-backend/chakra_backend/.env`
-
-Start from the backend stencil:
-
-```bash
-cp codebase/chakra-backend/chakra_backend/stencil.env codebase/chakra-backend/chakra_backend/.env
-```
-
-Then edit values in `.env` (database creds, oauth creds, core server URL, allowed hosts, cache + rabbitmq creds, etc.). The stencil lives here:
-
-- `codebase/chakra-backend/chakra_backend/stencil.env`
-
-#### Chakra core (Flask)
-
-Create:
-
-- `codebase/chakra-core/.env`
-
-From:
-
-```bash
-cp codebase/chakra-core/stencil.env codebase/chakra-core/.env
-```
-
-`chakra-core/.env` needs:
-
-- `SECRET_FLASK`
-- `CODEBASE_PATH` (path to the `codebase/` directory)
-
-For core development on the host (`scripts/development.sh`), install the Python dependencies (used by `flask run`):
-
-```bash
-cd codebase/chakra-core
-python3 -m venv chakra-core-env
-source chakra-core-env/bin/activate
-pip install -r requirements.txt
-cd ../../
-```
-
-### 3) Build Docker images
-
-From repo root:
-
-```bash
-bash ./scripts/build/postgres.sh
-bash ./scripts/build/rabbitmq.sh
-bash ./scripts/build/memcached.sh
-bash ./scripts/build/django.sh
-bash ./scripts/build/next.sh
-bash ./scripts/build/core.sh   # used by scripts/prod.sh
-```
-
-### 4) Start the stack
-
-`scripts/prod.sh` starts every service with Compose, including `chakra-core` (the `core` profile), and exits. Each container has `restart: always`, so Docker restarts a crashed service and brings the stack back after a reboot. `chakra-core` serves the transpiler with gunicorn on `127.0.0.1:5000`. Build its image first (step 3):
-
-```bash
-./scripts/prod.sh
-```
-
-Do not run `chakra-core` with `flask run` in a `tmux` session for production. Nothing restarts it when it dies, and Flask's built-in server is for development only.
-
-Useful commands:
-
-```bash
-docker compose --profile core ps                     # status and health of every service
-docker compose --profile core logs -f chakra-core    # transpiler logs
-docker compose --profile core restart chakra-core    # after ./pack.sh or a chakra-core update
-docker compose --profile core down                   # stop everything
-```
-
-Without `--profile core`, Compose leaves `chakra-core` alone, which is what `scripts/development.sh` expects.
-
-For core-only development (starts just Postgres + `chakra-core`):
-
-```bash
-./scripts/development.sh
-```
-
-If you prefer manual Compose:
-
-```bash
-CURRENT_UID="$(id -u):$(id -g)" docker-compose up -d
-# or (Compose v2)
-CURRENT_UID="$(id -u):$(id -g)" docker compose up -d
-```
-
-`docker compose ps` shows each service's health. The backend waits for Postgres to be healthy before it starts, and reports healthy once gunicorn answers `/health/`. The frontend reports healthy once Next.js serves `/login/`. If the frontend checkout changed, `next/start.sh` runs `yarn build` first, which can take a few minutes, so the frontend check allows up to 10 minutes before it counts failures.
-
-## Ports (host networking)
-
-All services in `docker-compose.yml` use `network_mode: host`, so they bind directly on your host.
-
-Common ports:
-
-- **Postgres**: `5432`
-- **Backend (Gunicorn)**: `8000`
-- **Backend (Daphne / ASGI)**: `8001`
-- **Frontend (Next.js)**: `3000`
-- **RabbitMQ (AMQP)**: `5672` (and **Management UI** is typically `15672`)
-- **Memcached**: `11211`
-- **Chakra core (Flask)**: `5000` (default Flask port)
-
-## Common developer workflows
-
-### Django management commands (migrations, superuser, etc.)
-
-Because the backend runs in Docker, run management commands inside the container:
-
-```bash
-docker compose exec chakra-backend bash
-source chakra_backend/.env
-python3 manage.py makemigrations
-python3 manage.py migrate
-python3 manage.py createsuperuser
-```
-
-### Seeding the website folder structure and test data
-
-After running migrations, seed the required root folders (`HTML`, `XML`, `JoshUsers`) and the full `WEBSITE_NODE_STRUCTURE` (all departments, sections, etc.) using the `seed_website` management command.
-
-**Local (non-Docker) setup:**
+Each app repo is a normal Git clone in `codebase/`. Make your branch there and open your pull request against that repo's `staging` branch.
 
 ```bash
 cd codebase/chakra-backend
-source chakra_backend/.env
-
-# Seed root folders + full website node tree only
-./chakra-backend-env/bin/python manage.py seed_website
-
-# Seed root folders + full tree + a TestDept XMLPage (useful for dev/preview testing)
-./chakra-backend-env/bin/python manage.py seed_website --test-page
+git checkout -b fix/short-description
+# edit, then commit
+git remote add fork https://github.com/<your-username>/chakra-backend.git
+git push fork fix/short-description
 ```
 
-**Inside Docker:**
+| Repo | Folder | What to do after you edit |
+| --- | --- | --- |
+| `chakra-frontend` | `codebase/chakra-frontend` | Nothing. The editor reloads. After a `package.json` change: `docker compose restart chakra_frontend`. |
+| `chakra-backend` | `codebase/chakra-backend` | Nothing. Django reloads. Restart `celery` for task code. After a model change: `docker compose exec chakra-backend python manage.py makemigrations`. |
+| `chakra-core` (Scala) | `codebase/chakra-core` | `docker compose up -d` rebuilds the transpiler, then `docker compose restart chakra-core`. |
+| `chakra-core` (Flask) | `codebase/chakra-core` | `docker compose restart chakra-core`. |
+| `chakra-library` | `codebase/chakra-library` | CSS and JS: reload the preview. Header and footer: `docker compose restart cache`, then preview again (the transpiler caches them). The library's own gallery: `cd codebase/chakra-library && npm run dev` (needs Node.js 22 or newer). |
 
-```bash
-docker compose exec chakra-backend bash
-source chakra_backend/.env
-python3 manage.py seed_website
-# or with test page:
-python3 manage.py seed_website --test-page
-```
+## Run the tests
 
-The command is **idempotent** — safe to re-run if folders already exist on disk or in the DB.
+Run these from the `chakra-docker` folder while the stack is up. They are the same checks CI runs.
 
-The `--test-page` flag additionally creates:
-- `XML/TestDept/index.xml` and `HTML/TestDept/index.html` with a minimal valid chakra-core XML page
-- Corresponding `File`, `Page`, `XMLPage`, and `Menu` DB records so the preview endpoint works immediately
+| Repo | Command |
+| --- | --- |
+| `chakra-backend` | `docker compose exec chakra-backend python manage.py test` |
+| `chakra-backend` (lint) | `docker compose exec chakra-backend ruff check .` and `docker compose exec chakra-backend ruff format --check .` |
+| `chakra-frontend` (lint) | `docker compose exec chakra_frontend yarn lint` |
+| `chakra-core` (Flask) | `docker compose exec chakra-core python -m unittest -v` |
+| `chakra-core` (Scala) | `docker compose run --rm transpiler-build sbt -batch test` |
+| `chakra-library` | `cd codebase/chakra-library && npm test` (needs Node.js 22 or newer) |
 
-If you use legacy Compose:
+The frontend's Playwright tests (`yarn test:e2e`) need a browser on your computer. See the `chakra-frontend` README.
 
-```bash
-docker-compose exec chakra-backend bash
-```
+## Project structure
 
-Important: **source** the backend `.env` before running `manage.py`.
-
-### Frontend dev server (optional)
-
-The production-ish container runs `next/start.sh`, which runs `yarn build` only when the checkout changed since the last build, then `yarn start`. For local development, the frontend repo also ships a helper that runs Next.js dev mode inside Docker on a high port:
-
-```bash
-cd codebase/chakra-frontend
-./scripts/run-dev.sh -d 60000 -p 61000
-```
-
-### Chakra core transpiler changes
-
-If you change Scala transpiler code in `codebase/chakra-core`, you’ll commonly need to re-pack:
-
-```bash
-cd codebase/chakra-core
-./pack.sh
-```
-
-## “Rough” non-Docker local setup (legacy notes)
-
-If you’re running everything on your host (instead of Docker), the rough sequence is:
-
-- **Backend**
-  - Create `chakra-backend/chakra_backend/.env`
-  - `pip install -r requirements.txt`
-  - Setup Postgres user/db (example: user `naruto`, db `chakradb`)
-  - Run `python3 manage.py makemigrations && python3 manage.py migrate`
-  - Create admin user: `python3 manage.py createsuperuser`
-  - Run generator scripts (example mentioned: `node_gen_util.py`)
-  - Run: `python3 manage.py runserver 60000`
-- **Celery**
-  - `celery -A chakra_backend worker --loglevel=INFO`
-- **Frontend**
-  - `./scripts/run-dev.sh -d 60000 -p 61000`
-- **Chakra core**
-  - Create venv, install requirements, set `.env`, run `flask run`
-- **Services**
-  - Start Memcached + RabbitMQ + Postgres
-
-Note: changing `pg_hba.conf` auth to `trust` is convenient for local dev but **unsafe** on shared machines. Prefer proper local passwords / `md5/scram` auth where possible.
+| Path | What it is |
+| --- | --- |
+| `scripts/local-setup.sh` | One-time local setup: clone, config, images. |
+| `scripts/local-admin.sh` | Creates a local login. |
+| `docker-compose.local.yml` | The local stack. |
+| `docker-compose.yml` | The server stack (host networking, Linux only). See [docs/production.md](docs/production.md). |
+| `django/`, `next/`, `core/`, `postgres/`, `rabbitmq/`, `memcached/` | Dockerfiles and start scripts for each service. |
+| `scripts/build/` | Build scripts for the images. |
+| `scripts/clone.sh`, `scripts/prod.sh`, `scripts/smoke.sh` | Server scripts. |
+| `nginx/` | Nginx config templates for the server. |
+| `architecture/` | Sources of the architecture site. |
+| `codebase/` | The four app repos, cloned by the setup script. Not committed. |
 
 ## Troubleshooting
 
-- **`./codebase` missing**: run `./scripts/clone.sh`.
-- **Permissions issues on bind mounts**: bring up compose via `./scripts/prod.sh` or set `CURRENT_UID="$(id -u):$(id -g)"` when running `docker-compose`.
-- **Backend can’t talk to core**: confirm `SERVER_URL` in backend `.env` points to the transpiler (`http://127.0.0.1:5000`), and that `docker compose --profile core ps` shows `chakra-core` as healthy.
-- **Ports already in use**: because containers use host networking, stop conflicting services or change ports in the upstream app configs.
-- **macOS `sed -i` errors when running build scripts**: some scripts expect GNU `sed`. Install `gnu-sed` (Homebrew) and use `gsed`, or run the build steps on Linux.
+| Problem | Fix |
+| --- | --- |
+| `Docker is installed but not running` | Start Docker Desktop, wait for it to say it is running, then run the script again. |
+| `port is already allocated` on 3000, 8000, 8080 or 8081 | Stop whatever uses the port (`lsof -i :3000` on macOS and Linux), then `docker compose up -d`. |
+| `chakra_frontend` stays `starting` for a long time | The first start installs packages. Watch `docker compose logs -f chakra_frontend`. |
+| `chakra-core` is not healthy | Check `docker compose logs transpiler-build`. A failed Scala build shows there. Fix it, then `docker compose up -d`. |
+| `Error response from daemon: No such image: chakra-...` | Run `./scripts/local-setup.sh` again. It rebuilds the images. |
+| The editor shows the login page after you logged in | Log in at http://localhost:8000/admin/ first, then open http://localhost:3000/ in the same browser. Use `localhost`, not `127.0.0.1`, for both. |
+| Preview shows an old header or footer | The transpiler caches them for 100 minutes. Run `docker compose restart cache`. |
+| Preview says `'NoneType' object has no attribute 'menu'` | The page's folder has no menu. Run `docker compose restart chakra-backend`, which adds the fallback menu. |
+| `docker compose` starts the server stack or complains about `network_mode: host` | `.env` is missing. Run `./scripts/local-setup.sh` again, or add `-f docker-compose.local.yml`. |
+| Hindi conversion, search or email fail | They need IIT Roorkee services and are off locally. |
+| Everything is broken | `docker compose down -v`, then `./scripts/local-setup.sh` and `docker compose up -d`. Your code in `codebase/` is kept. |
 
-- **More troubleshooting**: see [chakra-troubleshooting.md](chakra-troubleshooting.md).
+More problems and fixes are in [chakra-troubleshooting.md](chakra-troubleshooting.md).
 
-## Architecture
+## Contributing
 
-A design overview of how the pieces fit together is in [ARCHITECTURE.md](ARCHITECTURE.md) and at https://imgiitroorkee.github.io/chakra-docker/.
+`chakra-docker` is taking part in MergeFest 2026. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request. It explains how to pick an issue, the branch to target and what a pull request needs.
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems as described in [SECURITY.md](SECURITY.md), not in a public issue.
+
+## Related repos
+
+| Repo | What it is | Stack |
+| --- | --- | --- |
+| [chakra-frontend](https://github.com/IMGIITRoorkee/chakra-frontend) | The editor | Next.js 15, Node.js 24 |
+| [chakra-backend](https://github.com/IMGIITRoorkee/chakra-backend) | API, auth, files, save, preview and publish | Django 5.2, Python 3.12 |
+| [chakra-core](https://github.com/IMGIITRoorkee/chakra-core) | XML to HTML transpiler | Scala 2.13, Java 11, Flask |
+| [chakra-library](https://github.com/IMGIITRoorkee/chakra-library) | CSS, JS and header and footer HTML of published pages | HTML, CSS, JavaScript |
+| [chakra-docker](https://github.com/IMGIITRoorkee/chakra-docker) | This repo: runs the stack | Docker Compose |
+
+## Licence
+
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+Copyright 2021 Information Management Group, IIT Roorkee
