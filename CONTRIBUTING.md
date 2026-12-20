@@ -2,7 +2,7 @@
 
 This repo holds the Docker stack for Chakra, the CMS behind iitr.ac.in: the compose file, Dockerfiles and nginx configuration that run the editor, backend, transpiler and their services together, and the setup guide for running it all on your laptop.
 If the setup guide doesn't work for you, that's a bug worth reporting.
-It is part of MergeFest 2026 by IMG, IIT Roorkee.
+Chakra is built and maintained by IMG, IIT Roorkee, and this repo is taking part in MergeFest 2026, IMG's contribution event. If you're here for MergeFest, start with [Taking part in MergeFest](#taking-part-in-mergefest).
 
 Chakra is five repos: the [editor](https://github.com/IMGIITRoorkee/chakra-frontend) (Next.js), the [backend](https://github.com/IMGIITRoorkee/chakra-backend) (Django), the [transpiler](https://github.com/IMGIITRoorkee/chakra-core) (Scala) that builds pages from XML, the [component library](https://github.com/IMGIITRoorkee/chakra-library) (CSS and JavaScript every page loads), and the [Docker stack](https://github.com/IMGIITRoorkee/chakra-docker) that runs them together (this repo).
 
