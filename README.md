@@ -6,7 +6,7 @@ Run the whole Chakra CMS stack on your own computer with one script and Docker C
 
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 [![Infra Quality Gate](https://github.com/IMGIITRoorkee/chakra-docker/actions/workflows/infra-quality.yml/badge.svg?branch=master)](https://github.com/IMGIITRoorkee/chakra-docker/actions/workflows/infra-quality.yml?query=branch%3Amaster)
-[![MergeFest 2026: taking part](https://img.shields.io/badge/MergeFest%202026-taking%20part-orange.svg)](CONTRIBUTING.md#mergefest-2026)
+[![MergeFest 2026: taking part](https://img.shields.io/badge/MergeFest%202026-taking%20part-orange.svg)](CONTRIBUTING.md#taking-part-in-mergefest)
 
 </div>
 
