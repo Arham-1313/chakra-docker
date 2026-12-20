@@ -2,27 +2,13 @@
 
 # chakra-docker
 
-Run the whole Chakra stack, the content management system behind iitr.ac.in, on your own computer with one setup script and Docker Compose.
+Run the whole Chakra CMS stack on your own computer with one script and Docker Compose.
 
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 [![Infra Quality Gate](https://github.com/IMGIITRoorkee/chakra-docker/actions/workflows/infra-quality.yml/badge.svg?branch=master)](https://github.com/IMGIITRoorkee/chakra-docker/actions/workflows/infra-quality.yml?query=branch%3Amaster)
 [![MergeFest 2026: taking part](https://img.shields.io/badge/MergeFest%202026-taking%20part-orange.svg)](CONTRIBUTING.md#mergefest-2026)
 
 </div>
-
-## Contents
-
-- [What this is](#what-this-is)
-- [Run Chakra locally](#run-chakra-locally)
-- [Log in](#log-in)
-- [Make and publish a page](#make-and-publish-a-page)
-- [Work on a repo](#work-on-a-repo)
-- [Run the tests](#run-the-tests)
-- [Project structure](#project-structure)
-- [Troubleshooting](#troubleshooting)
-- [Contributing](#contributing)
-- [Related repos](#related-repos)
-- [Licence](#licence)
 
 ## What this is
 
