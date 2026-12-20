@@ -1,0 +1,40 @@
+name: Bug report
+description: Setting up or running the local Chakra stack fails or behaves wrong.
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you see, and what did you expect to see instead?
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Which step or service
+      placeholder: Building the django image, step 4 of the README, nginx, postgres, ...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from a fresh local setup and name the commit you tested (`git rev-parse --short HEAD`).
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots or recording
+      description: Paste error output in a code block, or drag images or a video here. Remove tokens and passwords first.
+  - type: input
+    id: environment
+    attributes:
+      label: OS, Docker and Compose versions
+      placeholder: Ubuntu 24.04, Docker 27.3, Compose v2.29, ...
+    validations:
+      required: true
