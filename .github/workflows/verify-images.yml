@@ -1,0 +1,104 @@
+name: Verify images (scratch, not for merging)
+
+on:
+  push:
+    branches: ['verify/**']
+
+permissions:
+  contents: read
+
+jobs:
+  sizes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: after
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: master
+          path: before
+          persist-credentials: false
+      - name: Requirements of the app repos
+        run: |
+          git clone -q --depth 1 --branch staging https://github.com/IMGIITRoorkee/chakra-backend.git backend
+          git clone -q --depth 1 --branch staging https://github.com/IMGIITRoorkee/chakra-core.git core
+          git -C backend log -1 --format='backend %h'; git -C core log -1 --format='core %h'
+      - name: Hadolint before and after, with the pinned image
+        run: |
+          IMAGE=$(grep -o 'hadolint/hadolint:[^ ]*' after/.github/workflows/infra-quality.yml)
+          echo "image: $IMAGE"
+          for side in before after; do
+            echo "== $side"
+            (cd $side && git ls-files -z '*Dockerfile' | xargs -0 docker run --rm -v "$PWD:/repo:ro" -w /repo "$IMAGE" hadolint) && echo "clean" || echo "exit $?"
+          done
+      - name: Build both
+        run: |
+          for side in before after; do
+            cp backend/requirements.txt $side/django/; cp core/requirements.txt $side/core/
+            docker build -q --no-cache -t chakra-backend:$side $side/django
+            docker build -q --no-cache -t chakra-core:$side $side/core
+            docker build -q --no-cache -t chakra-memcached:$side $side/memcached
+          done
+      - name: Sizes
+        run: |
+          docker image ls --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}' | grep -E 'REPOSITORY|chakra-' | sort
+          for name in backend core memcached; do for side in before after; do
+            echo "chakra-$name:$side $(docker image inspect chakra-$name:$side --format '{{.Size}}') bytes"
+          done; done
+      - name: Debian packages that differ
+        run: |
+          for name in backend memcached; do
+            for side in before after; do docker run --rm --entrypoint dpkg-query chakra-$name:$side -W -f '${Package}\n' | sort > $name-$side.txt; done
+            echo "== chakra-$name: $(wc -l < $name-before.txt) packages before, $(wc -l < $name-after.txt) after; only before:"
+            comm -23 $name-before.txt $name-after.txt | tr '\n' ' '; echo
+            echo "only after:"; comm -13 $name-before.txt $name-after.txt | tr '\n' ' '; echo
+          done
+      - name: Python packages that differ in the backend image
+        run: |
+          for side in before after; do docker run --rm chakra-backend:$side pip freeze --all | sort > pip-$side.txt; done
+          diff pip-before.txt pip-after.txt && echo "same" || true
+          grep -iE '^(pip|setuptools|supervisor)==' pip-after.txt
+          docker run --rm chakra-backend:after pip check
+          docker run --rm chakra-backend:after sh -c 'ls /root/.cache/pip 2>/dev/null | head -3; echo "pip cache: $(du -sh /root/.cache/pip 2>/dev/null | cut -f1)"'
+          docker run --rm chakra-backend:before sh -c 'echo "pip cache before: $(du -sh /root/.cache/pip 2>/dev/null | cut -f1)"'
+      - name: The backend image still has what it uses
+        run: |
+          docker run --rm chakra-backend:after sh -c 'supervisord --version && file --version | head -1 && pdftotext -v 2>&1 | head -1 && gcc --version | head -1 && fc-list | wc -l'
+          docker run --rm chakra-backend:after python -c "import magic, weasyprint, psycopg2, lxml, PIL; print('imports ok', weasyprint.__version__)"
+          docker run --rm chakra-backend:after python -c "import magic; print(magic.from_buffer(b'%PDF-1.4', mime=True))"
+          docker run --rm chakra-backend:after python -c "import weasyprint; pdf = weasyprint.HTML(string='<p>Chakra हिन्दी</p>').write_pdf(); print('pdf bytes', len(pdf))"
+      - name: The memcached image still has its user and nc
+        run: |
+          for side in before after; do
+            docker run --rm --entrypoint sh chakra-memcached:$side -c 'echo "$(id) nc=$(command -v nc)"'
+          done
+          docker run -d --name mc chakra-memcached:after
+          sleep 3
+          docker exec mc sh -c 'printf "stats\r\nquit\r\n" | nc -w 2 127.0.0.1 11211 | head -3'
+          docker top mc | tail -1
+          docker rm -f mc
+
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Local setup, as the README says
+        run: ./scripts/local-setup.sh
+      - name: Start the stack and wait for the backend
+        run: |
+          docker compose up -d --wait --wait-timeout 1500 chakra-backend celery chakra-core || true
+          docker compose ps
+      - name: The backend is healthy and answers
+        run: |
+          docker compose ps --format '{{.Service}} {{.Status}}'
+          test "$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q chakra-backend)")" = healthy
+          curl -s -o /dev/null -w 'admin login %{http_code}\n' http://127.0.0.1:8000/admin/login/
+          docker compose exec -T chakra-backend sh -c 'supervisord --version; pip --version; id'
+      - name: Logs if something is not healthy
+        if: failure()
+        run: docker compose logs --tail 80 chakra-backend cache
