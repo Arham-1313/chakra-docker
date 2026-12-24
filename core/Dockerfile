@@ -15,3 +15,6 @@ COPY ./requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt gunicorn==23.0.0
 
 ENV HOME=/tmp
+
+# Deliberately bad, to show the dockerfile job fails
+RUN pip install foo
