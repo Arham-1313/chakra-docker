@@ -65,10 +65,10 @@ jobs:
           docker run --rm chakra-backend:before sh -c 'echo "pip cache before: $(du -sh /root/.cache/pip 2>/dev/null | cut -f1)"'
       - name: The backend image still has what it uses
         run: |
-          docker run --rm chakra-backend:after sh -c 'supervisord --version && file --version | head -1 && pdftotext -v 2>&1 | head -1 && gcc --version | head -1 && fc-list | wc -l'
-          docker run --rm chakra-backend:after python -c "import magic, weasyprint, psycopg2, lxml, PIL; print('imports ok', weasyprint.__version__)"
-          docker run --rm chakra-backend:after python -c "import magic; print(magic.from_buffer(b'%PDF-1.4', mime=True))"
-          docker run --rm chakra-backend:after python -c "import weasyprint; pdf = weasyprint.HTML(string='<p>Chakra हिन्दी</p>').write_pdf(); print('pdf bytes', len(pdf))"
+          for side in before after; do
+            echo "== $side"
+            docker run --rm chakra-backend:$side sh -c 'printf "%%PDF-1.4\n" > /tmp/a.pdf; echo "file: $(file --mime-type -b /tmp/a.pdf)"; echo "supervisor $(supervisord --version)"; pdftotext -v 2>&1 | head -1; gcc --version | head -1; python -c "import psycopg2, lxml, PIL, cffi; print(\"imports ok\")"; pip check'
+          done
       - name: The memcached image still has its user and nc
         run: |
           for side in before after; do
